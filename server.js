@@ -1,6 +1,6 @@
 const express = require('express');
 const cors = require('cors');
-const { InferenceClient } = require('@huggingface/inference');
+const { HfInference } = require('@huggingface/inference'); // Fixed import
 require('dotenv').config();
 
 const app = express();
@@ -8,7 +8,8 @@ app.use(cors());
 app.use(express.json());
 
 // --- HUGGING FACE CLIENT SETUP ---
-const client = new InferenceClient(process.env.HF_TOKEN);
+// Fixed: Changed InferenceClient to HfInference
+const client = new HfInference(process.env.HF_TOKEN);
 
 /** 
  * MODEL CONFIGURATION
@@ -22,13 +23,13 @@ const FALLBACK_MODEL = "meta-llama/Llama-3.1-70B-Instruct";
 let familyData = {
   members: [
     { id: "B001", name: "Jānis", branch: "Galvenā", isVIP: true },
-    { id: "B002", name: "Ilvars", branch: "Ziemeļu", isVIP: true }, // UPDATED TO VIP
-    { id: "B003", name: "Ilva", branch: "Ziemeļu", isVIP: true },   // UPDATED TO VIP
+    { id: "B002", name: "Ilvars", branch: "Ziemeļu", isVIP: true },
+    { id: "B003", name: "Ilva", branch: "Ziemeļu", isVIP: true },
     { id: "B004", name: "Gunta", branch: "Dienvidu", isVIP: true },
     { id: "B005", name: "Diāna", branch: "Austrumu", isVIP: false },
     { id: "B006", name: "Anete", branch: "Austrumu", isVIP: false },
     { id: "B007", name: "Teo", branch: "Jaunais zariņš", isVIP: false },
-    { id: "B008", name: "Klāvs", branch: "Ziemeļu", isVIP: true },   // UPDATED TO VIP (Admin)
+    { id: "B008", name: "Klāvs", branch: "Ziemeļu", isVIP: true },
     { id: "B009", name: "Šarlote", branch: "Ziemeļu", isVIP: false },
     { id: "B010", name: "Tamāra", branch: "Dienvidu", isVIP: false },
     { id: "B011", name: "Maija", branch: "Galvenā", isVIP: false },
@@ -62,6 +63,7 @@ let familyData = {
 
 async function callChatAI(systemRole, userContent, model) {
   try {
+    // The method chatCompletion is correct for HfInference
     const chatCompletion = await client.chatCompletion({
       model: model,
       messages: [
@@ -80,9 +82,6 @@ async function callChatAI(systemRole, userContent, model) {
 
 // --- ROUTES ---
 
-/**
- * 🔐 ADMIN AUTHENTICATION
- */
 app.post('/api/admin/auth', (req, res) => {
   const { password } = req.body;
   if (password === process.env.ADMIN_PASSWORD) {
@@ -92,15 +91,10 @@ app.post('/api/admin/auth', (req, res) => {
   }
 });
 
-/**
- * 🐾 AI Historian: "Princese"
- */
 app.post('/api/historian', async (req, res) => {
   const { question, memberName } = req.body;
   const systemPrompt = `Tu esi "Princese" - mīļākā un sweetest kaķīte, kura reiz dzīvoja Brikmaņu mājās. 
-  Tu tagad esi dzimtas sargājs no "Debesu Kaķu dārzs". 
-  Tavs stils ir mīļš, sir ļauvīgs un nedaudz šķīts. 
-  Izmanto vārdus kā "murr", "paws", "mīļie cilvēki".
+  Tavs stils ir mīļš, sir ļauvīgs un nedaudz šķīts. Izmanto vārdus kā "murr", "paws", "mīļie cilvēki".
   Sastādī atbildi latviešu valodā, uzstresot mīlestību un dzimtas saknes.`;
   
   const userPrompt = `Viesu jautājums par ${memberName}: "${question}". Atbilies kā Princese.`;
@@ -118,9 +112,6 @@ app.post('/api/historian', async (req, res) => {
   }
 });
 
-/**
- * 🐾 Princess Hint: Quiz Help
- */
 app.post('/api/princess-hint', async (req, res) => {
   const { question, answer } = req.body;
   const systemPrompt = `Tu esi "Princese" - mīļākā sarg-kaķīte. 
@@ -142,18 +133,12 @@ app.post('/api/princess-hint', async (req, res) => {
   }
 });
 
-/**
- * 🎫 Digital Passport: Verification
- */
 app.post('/api/passport/verify', (req, res) => {
   const { passportId } = req.body;
   const member = familyData.members.find(m => m.id === passportId);
   member ? res.json({ verified: true, member }) : res.status(404).json({ verified: false });
 });
 
-/**
- * 🎫 Digital Passport: Create Guest Pass
- */
 app.post('/api/passport/create', (req, res) => {
   const { name, branch, isVIP } = req.body;
   if (!name) return res.status(400).json({ error: "Lūdzu, ievadi vārdu!" });
@@ -170,9 +155,6 @@ app.post('/api/passport/create', (req, res) => {
   res.json({ message: "Pase veiksmīgi izveidota!", member: newMember });
 });
 
-/**
- * 🎮 Game Engine: State & Control
- */
 app.get('/api/game/state', (req, res) => res.json(familyData.gameState));
 
 app.post('/api/game/control', (req, res) => {
@@ -182,9 +164,6 @@ app.post('/api/game/control', (req, res) => {
   res.json({ status: "Sistēma atjaunināta!", state: familyData.gameState });
 });
 
-/**
- * 🌳 Admin: AI Tree Validation
- */
 app.post('/api/admin/validate-tree', async (req, res) => {
   const { importedList, masterList } = req.body;
   const results = [];
@@ -205,8 +184,7 @@ app.post('/api/admin/validate-tree', async (req, res) => {
   res.json(results);
 });
 
-// --- START SERVER ---
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
-  console.log(`✨ Brikmaņu Dzimtas Server (VIPs Updated) live on port ${PORT}`);
+  console.log(`✨ Brikmaņu Dzimtas Server (Stability Edition) live on port ${PORT}`);
 });
