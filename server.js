@@ -12,24 +12,23 @@ const client = new InferenceClient(process.env.HF_TOKEN);
 
 /** 
  * MODEL CONFIGURATION
- * Primary: Gemma 3 27B via Featherless (Cutting edge Latvian reasoning)
- * Fallback: Llama 3.1 70B (Heavyweight stability)
+ * Primary: Gemma 3 27B via Featherless
+ * Fallback: Llama 3.1 70B
  */
 const PRIMARY_MODEL = "google/gemma-3-27b-it:featherless-ai"; 
 const FALLBACK_MODEL = "meta-llama/Llama-3.1-70B-Instruct";
 
 // --- BRIKMAŅU DZIMTA DATABASE ---
-// In-memory store for the event. For permanent storage, connect MongoDB Atlas.
 let familyData = {
   members: [
     { id: "B001", name: "Jānis", branch: "Galvenā", isVIP: true },
-    { id: "B002", name: "Ilvars", branch: "Ziemeļu", isVIP: false },
-    { id: "B003", name: "Ilva", branch: "Ziemeļu", isVIP: false },
+    { id: "B002", name: "Ilvars", branch: "Ziemeļu", isVIP: true }, // UPDATED TO VIP
+    { id: "B003", name: "Ilva", branch: "Ziemeļu", isVIP: true },   // UPDATED TO VIP
     { id: "B004", name: "Gunta", branch: "Dienvidu", isVIP: true },
     { id: "B005", name: "Diāna", branch: "Austrumu", isVIP: false },
     { id: "B006", name: "Anete", branch: "Austrumu", isVIP: false },
     { id: "B007", name: "Teo", branch: "Jaunais zariņš", isVIP: false },
-    { id: "B008", name: "Klāvs", branch: "Ziemeļu", isVIP: false },
+    { id: "B008", name: "Klāvs", branch: "Ziemeļu", isVIP: true },   // UPDATED TO VIP (Admin)
     { id: "B009", name: "Šarlote", branch: "Ziemeļu", isVIP: false },
     { id: "B010", name: "Tamāra", branch: "Dienvidu", isVIP: false },
     { id: "B011", name: "Maija", branch: "Galvenā", isVIP: false },
@@ -82,23 +81,29 @@ async function callChatAI(systemRole, userContent, model) {
 // --- ROUTES ---
 
 /**
- * 1. AI Historian: "Princese" (The Guardian Spirit Cat)
- * Responds to general questions about family members.
+ * 🔐 ADMIN AUTHENTICATION
+ */
+app.post('/api/admin/auth', (req, res) => {
+  const { password } = req.body;
+  if (password === process.env.ADMIN_PASSWORD) {
+    res.json({ authorized: true });
+  } else {
+    res.status(401).json({ authorized: false, message: "Kļūdains paroles kods!" });
+  }
+});
+
+/**
+ * 🐾 AI Historian: "Princese"
  */
 app.post('/api/historian', async (req, res) => {
   const { question, memberName } = req.body;
-
-  const systemPrompt = `Tu esi "Princese" - mīļākā un jaukākā kaķenīte, kura reiz dzīvoja Latvijā Gaujienas pagastā, Vītolu dārza mājā ar saviem cilvēkiem. 
-  Tu tagad esi dzimtas sargātāja no "Debesu kaķu paradīzes". 
-  Tavs stils ir:
-  - Ļoti mīļš, nedaudz rotaļīgs un nedaudz palaidnīgs un neatkarīgs.
-  - Tu runā kā kaķis, kas mīl savus cilvēkus: izmanto vārdus kā "murr", "mjau", "mīļie cilvēki".
-  - Tu zini visu par Brikmaņu dzimtas vēsturi, jo tu visu novēroji no sava mīkstā stūrīša un zini, kas vienmēr notiek apkārt.
-  - Tavs mērķis ir atgādināt tuviniekiem un viņu radiniekiem par mīlestību, siltumu un to, ka mīļie, kuri devušies tālāk, joprojām ir viņu sirdīs un atmiņās.
-  ATBILDĒM JĀBŪT TIKAI LATVIEŠU VALODĀ.`;
+  const systemPrompt = `Tu esi "Princese" - mīļākā un sweetest kaķīte, kura reiz dzīvoja Brikmaņu mājās. 
+  Tu tagad esi dzimtas sargājs no "Debesu Kaķu dārzs". 
+  Tavs stils ir mīļš, sir ļauvīgs un nedaudz šķīts. 
+  Izmanto vārdus kā "murr", "paws", "mīļie cilvēki".
+  Sastādī atbildi latviešu valodā, uzstresot mīlestību un dzimtas saknes.`;
   
-  const userPrompt = `Brikmaņu dzimtas pārstāvis jautā par ${memberName}: "${question}". 
-  Atbildi viņam kā Princese, izmantojot savu mīļo, murrājošo kaķa stilu.`;
+  const userPrompt = `Viesu jautājums par ${memberName}: "${question}". Atbilies kā Princese.`;
 
   try {
     const answer = await callChatAI(systemPrompt, userPrompt, PRIMARY_MODEL);
@@ -108,25 +113,21 @@ app.post('/api/historian', async (req, res) => {
       const answer = await callChatAI(systemPrompt, userPrompt, FALLBACK_MODEL);
       res.json({ answer, engine: "Llama-3.1-70B" });
     } catch (fallbackErr) {
-      res.status(500).json({ error: "Princese šobrīd guļ un sapņo par zivīm! Lūdzu, mēģini vēlreiz." });
+      res.status(500).json({ error: "Princese šobrīd guļ!" });
     }
   }
 });
 
 /**
- * 2. Princess Hint: Help for the Quiz
- * Provides a a subtle hint without giving the answer.
+ * 🐾 Princess Hint: Quiz Help
  */
 app.post('/api/princess-hint', async (req, res) => {
   const { question, answer } = req.body;
-
-  const systemPrompt = `Tu esi "Princese" - mīļākā un jaukākā kaķenīte. 
-  Sastādi mīļu, bet slepenu hintu (pavedienu), kas palīdzēs atbildēt uz jautājumu, bet NEASAKI pašu atbildi.
-  Izmanto frāzes kā "Mana kaķa intuīcija saka...", "Skaties uzmanīgāk uz...".
-  ATBILDEI JĀBŪT TIKAI LATVIEŠU VALODĀ.`;
+  const systemPrompt = `Tu esi "Princese" - mīļākā sarg-kaķīte. 
+  Sastādī mīļu, bet slepenu hintu, kas palīdzēs atbildēt uz jautājumu, bet NEASAKI pašu atbildi.
+  Sastādī atbildi latviešu valodā.`;
   
-  const userPrompt = `Jautājums: "${question}". Pareizā atbilde ir: "${answer}". 
-  Izveido mīļu, murrājošo pavedienu, kas varētu sniegt pavedienu speļes spēlētājam kurš cenšas uzminēt atbildi uz jautājumu!`;
+  const userPrompt = `Jautājums: "${question}". Pareizā atbilde ir: "${answer}". Sastādī hintu!`;
 
   try {
     const hint = await callChatAI(systemPrompt, userPrompt, PRIMARY_MODEL);
@@ -136,13 +137,13 @@ app.post('/api/princess-hint', async (req, res) => {
       const hint = await callChatAI(systemPrompt, userPrompt, FALLBACK_MODEL);
       res.json({ hint });
     } catch (e) {
-      res.status(500).json({ error: "Princesei šobrīd nav ideju! *murr*" });
+      res.status(500).json({ error: "Princesei nav ideju! *murr*" });
     }
   }
 });
 
 /**
- * 3. Digital Passport: Verification
+ * 🎫 Digital Passport: Verification
  */
 app.post('/api/passport/verify', (req, res) => {
   const { passportId } = req.body;
@@ -151,8 +152,7 @@ app.post('/api/passport/verify', (req, res) => {
 });
 
 /**
- * 4. Digital Passport: Create Guest Pass
- * For partners/unknown guests.
+ * 🎫 Digital Passport: Create Guest Pass
  */
 app.post('/api/passport/create', (req, res) => {
   const { name, branch, isVIP } = req.body;
@@ -171,7 +171,7 @@ app.post('/api/passport/create', (req, res) => {
 });
 
 /**
- * 5. Game Engine: State & Control
+ * 🎮 Game Engine: State & Control
  */
 app.get('/api/game/state', (req, res) => res.json(familyData.gameState));
 
@@ -183,12 +183,11 @@ app.post('/api/game/control', (req, res) => {
 });
 
 /**
- * 6. Admin: AI Tree Validation
+ * 🌳 Admin: AI Tree Validation
  */
 app.post('/api/admin/validate-tree', async (req, res) => {
   const { importedList, masterList } = req.body;
   const results = [];
-
   for (let person of importedList) {
     const match = masterList.find(m => m.name.toLowerCase() === person.name.toLowerCase());
     if (!match) {
@@ -209,5 +208,5 @@ app.post('/api/admin/validate-tree', async (req, res) => {
 // --- START SERVER ---
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
-  console.log(`✨ Brikmaņu Dzimtas Server (Princess & Gemma 3 Edition) live on port ${PORT}`);
+  console.log(`✨ Brikmaņu Dzimtas Server (VIPs Updated) live on port ${PORT}`);
 });
